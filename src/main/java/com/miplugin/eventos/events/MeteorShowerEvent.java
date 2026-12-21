@@ -10,6 +10,8 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 import java.util.Random;
+import java.util.HashSet;
+import java.util.Set;
 
 public class MeteorShowerEvent implements ServerEvent {
 
@@ -17,6 +19,7 @@ public class MeteorShowerEvent implements ServerEvent {
     private final Random random = new Random();
     private BukkitTask spawnTask;
     private BukkitTask endTask;
+    private final Set<Fireball> activeMeteors = new HashSet<>();
     private boolean running = false;
 
     public MeteorShowerEvent(EventosPlugin plugin) {
@@ -77,6 +80,7 @@ public class MeteorShowerEvent implements ServerEvent {
                 );
                 meteor.setDirection(direction);
                 meteor.setVelocity(direction.multiply(1.5));
+                activeMeteors.add(meteor);
             }
         }, 0L, periodTicks);
 
@@ -89,6 +93,15 @@ public class MeteorShowerEvent implements ServerEvent {
         running = false;
         if (spawnTask != null) spawnTask.cancel();
         if (endTask != null) endTask.cancel();
+
+        // Al terminar el evento, elimina también los proyectiles que ya estaban en vuelo.
+        // Así no quedan meteoritos activos ni explosiones tardías después del anuncio de cierre.
+        for (Fireball meteor : activeMeteors) {
+            if (meteor != null && meteor.isValid()) {
+                meteor.remove();
+            }
+        }
+        activeMeteors.clear();
 
         if (plugin.getConfig().getBoolean("broadcast-events", true)) {
             plugin.getServer().broadcastMessage(ChatColor.GOLD + "[Evento] " + ChatColor.YELLOW
